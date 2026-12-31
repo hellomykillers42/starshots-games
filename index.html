@@ -1,0 +1,70 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover"><title>StarShots • Лунный рейс</title>
+<style>
+*{box-sizing:border-box;touch-action:none;user-select:none}body{margin:0;background:#040816;color:white;font:15px system-ui;display:grid;place-items:center;height:100dvh;overflow:hidden}
+main{width:min(100vw,60dvh);position:relative;aspect-ratio:3/5;overflow:hidden;border-radius:16px}
+canvas{width:100%;height:100%;display:block}aside,header{position:absolute;inset:0}aside{display:flex;flex-direction:column;justify-content:flex-end;padding:7% 7% 10%;background:linear-gradient(transparent 24%,#080a2077 48%,#070a20 94%)}aside[hidden]{display:none}
+header{display:flex;align-items:flex-start;justify-content:space-between;padding:6%;pointer-events:none;letter-spacing:2px;font-weight:800}button{font:inherit;border:0;border-radius:16px;background:#8dffde;color:#0b1730;font-weight:800;padding:16px;cursor:pointer}#pause{pointer-events:auto;background:#ffffff20;color:white;padding:9px 14px}b{color:#86f9db;font-size:12px;letter-spacing:3px}h1{font-size:clamp(28px,9vw,45px);line-height:1;margin:12px 0;letter-spacing:-1.5px}p{line-height:1.5;color:#d0d8ff;margin:4px 0 20px}small{margin:15px auto 0;color:#bcc8f9}
+</style>
+<main><canvas width="840" height="1400"></canvas><header><div>✦ <span id="points">0000</span><br><b id="zone">СЕКТОР 01</b></div><button id="pause" aria-label="Пауза" hidden>Ⅱ</button></header>
+<aside><b>STARSHOTS　 /　 ARCADE</b><h1>Лунный рейс</h1><p>Зажми экран или пробел, чтобы взлететь. Отпусти для снижения. Лови кристаллы и проходи сквозь разломы.</p><button id="go">Начать полёт</button><small></small></aside></main>
+<script>
+const $=s=>document.querySelector(s),c=$('canvas'),g=c.getContext('2d'),panel=$('aside'),btn=$('#go'),pause=$('#pause'),pi=Math.PI,rand=Math.random;
+g.scale(2,2);
+let state='ready',t=0,y=217,v=0,thrust=false,rocks=[],dust=[],score=0,count=0,best=0,chain=0,shield=false,last=0;
+try{best=Number(localStorage.getItem('lunar10'))||0}catch{}
+const record=()=>$('small').textContent='Личный рекорд на устройстве  ·  '+best;record()
+let stars=Array.from({length:140},()=>[rand()*420,rand()*700,rand()*1.5+.2]);
+function circle(x,y,r,color){g.fillStyle=color;g.beginPath();g.arc(x,y,r,0,2*pi);g.fill()}
+function poly(a,color){g.beginPath();a.forEach(([x,y])=>g.lineTo(x,y));g.closePath();g.fillStyle=color;g.fill()}
+function grad(a,b,colors){let h=g.createLinearGradient(0,a,0,b);colors.forEach((v,i)=>h.addColorStop(i/(colors.length-1),v));return h}
+function sky(){
+g.fillStyle=grad(0,700,['#070f2b','#2d2364','#733f85','#ff9867']);g.fillRect(0,0,420,700);
+for(let [x,z,r] of stars)circle((x-t*r*9%420+420)%420,z,r*.72,'#dbfaffbf');
+g.save();g.translate(300,186);g.rotate(-.34);g.strokeStyle='#9f9df791';g.lineWidth=12;g.beginPath();g.ellipse(0,0,147,24,0,0,pi*2);g.stroke();
+circle(0,0,87,grad(-87,87,['#ffe4a7','#ff847d','#af5086','#49306d']));
+g.save();g.clip();for(let i=0;i<9;i++){g.fillStyle=i%2?'#6a306534':'#ffe1ae39';g.fillRect(-90,-64+i*14,180,3+i%4)}g.restore();
+g.strokeStyle='#ffdfb78c';g.beginPath();g.ellipse(0,0,147,24,0,0,pi);g.stroke();g.restore();
+for(let n=0;n<3;n++){let a=[[0,700]];for(let x=0;x<=430;x+=5){let j=x+t*(10+n*13);a.push([x,563+n*43+Math.sin(j/41)*27+Math.cos(j/19)*14+Math.sin(j/8)*5])}poly([...a,[430,700]],['#583466','#322351','#131731'][n])}}
+function craft(){
+g.save();g.translate(90,y);g.rotate(state==='ready'?-.22:Math.atan(v/500));if(state==='ready')g.scale(1.7,1.7);
+if(shield){circle(0,0,25,'#61f6ff36');g.strokeStyle='#71ffed';g.lineWidth=1.5;g.stroke()}
+let f=thrust?40:19;
+poly([[-12,-5],[-f-rand()*8,0],[-12,5]],'#39e7ff');poly([[-13,-3],[-f*.8,0],[-13,3]],'#fff');
+poly([[-16,-13],[9,0],[-16,13],[-11,0]],'#fc667c');poly([[-14,-6],[4,-8],[21,0],[4,8],[-14,6]],'#f3f8ff');poly([[-14,1],[21,0],[4,8],[-14,6]],'#8e9de2');circle(4,-2,5,'#183865');circle(5,-3,3,'#78f4ff');g.restore()}
+function spawn(x,prev){
+let gap=Math.max(138,222-count*3),h=Math.min(495,Math.max(195,prev+rand()*230-115));rocks.push({x,h,gap,got:false,pass:false,phase:rand()*6})}
+function wall(x,start,dir){
+g.save();g.translate(x,start);g.scale(1,dir);
+poly([[0,12],[13,0],[50,0],[62,13],[62,700],[0,700]],grad(0,320,['#614779','#302c59','#191535']));
+poly([[0,12],[12,6],[24,102],[0,200]],'#9980b9');poly([[62,12],[46,4],[35,160],[62,360]],'#211938');
+poly([[0,12],[13,0],[50,0],[62,13],[42,9],[12,8]],'#ffb090');g.fillStyle='#ff696e';g.fillRect(15,0,33,3);g.restore()}
+function overlay(end){
+state=end?'end':'pause';thrust=false;pause.hidden=true;panel.hidden=false;
+if(end){best=Math.max(best,score);try{localStorage.setItem('lunar10',best)}catch{}record()}
+$('h1').textContent=end?score+' очков':'Пауза';$('p').textContent=end?'Разломов пройдено · '+count+'. За три кристалла подряд получишь щит на один удар.':'Зажми экран для подъёма. Отпусти для снижения.';btn.textContent=end?'Ещё один рейс':'Продолжить'}
+function play(){if(state!=='pause'){y=350;v=0;score=count=chain=0;shield=false;rocks=[];dust=[];spawn(440,350)}
+state='play';panel.hidden=true;pause.hidden=false;last=performance.now()}
+function tick(dt){
+v=Math.max(-310,Math.min(310,v+(thrust?-960:720)*dt));y+=v*dt;
+if(y<12||y>688)return overlay(true);
+let speed=Math.min(242,131+count*4);
+for(let r of rocks){r.x-=dt*speed;
+if(!r.pass&&r.x<102&&r.x+62>78&&Math.abs(y-r.h)>r.gap/2-10){
+if(shield){shield=false;r.pass=true;chain=0}else return overlay(true)}
+if(!r.got&&Math.hypot(r.x+31-90,r.h-y)<26){r.got=true;score+=25;chain++;if(chain===3){shield=true;chain=0}
+for(let i=0;i<22;i++)dust.push({x:90,y,vx:rand()*330-165,vy:rand()*330-165,life:.5})}
+if(!r.done&&r.x+62<78){r.done=true;count++;score+=10;if(!r.got)chain=0}}
+let r=rocks.at(-1);if(r.x<195)spawn(r.x+264,r.h);
+rocks=rocks.filter(r=>r.x>-70);dust=dust.filter(p=>(p.life-=dt)>0);for(let p of dust){p.x+=dt*p.vx;p.y+=dt*p.vy}}
+function draw(ms){let dt=Math.max(0,Math.min(.035,(ms-last)/1000));last=ms;
+if(state!=='pause')t+=dt;if(state==='play')tick(dt);if(state==='ready')y=211+9*Math.sin(2*t);
+sky();for(let r of rocks){wall(r.x,r.h-r.gap/2,-1);wall(r.x,r.h+r.gap/2,1);
+if(!r.got){let x=r.x+31,h=r.h+3*Math.sin(t*4+r.phase);circle(x,h,18,'#74ffef33');poly([[x,h-12],[x+8,h],[x,h+12],[x-8,h]],'#71ffe4');poly([[x,h-12],[x,h+12],[x-8,h]],'#fff')}}
+for(let p of dust)circle(p.x,p.y,p.life*6,'#85ffda');craft();
+$('#points').textContent=String(score).padStart(4,'0');$('#zone').textContent='СЕКТОР '+String(1+Math.floor(count/5)).padStart(2,'0')+'   '+(shield?'ЩИТ':'◆'.repeat(chain)+'◇'.repeat(3-chain));
+requestAnimationFrame(draw)}
+btn.onclick=()=>{btn.blur();play()};pause.onclick=()=>overlay(false);
+c.onpointerdown=e=>{if(state==='play'){c.setPointerCapture(e.pointerId);thrust=true}};c.onpointerup=c.onpointercancel=c.onlostpointercapture=()=>thrust=false;
+onkeydown=e=>{if(e.code==='Space'){e.preventDefault();if(!e.repeat&&state!=='play')play();thrust=true}if(e.code==='Escape'&&state==='play')overlay(false)};
+onkeyup=e=>{if(e.code==='Space')thrust=false};onblur=()=>{if(state==='play')overlay(false)};requestAnimationFrame(draw);
+</script></html>
